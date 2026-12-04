@@ -170,8 +170,12 @@ GAME = r"""
     left:  {x: -1, y: 0},
     right: {x: 1, y: 0}
   };
-  const keys = {"ArrowUp":"up", "w":"up", "ArrowDown":"down", "s":"down",
-                "ArrowLeft":"left", "a":"left", "ArrowRight":"right", "d":"right"};
+  const keys = {
+    "ArrowUp": "up", "w": "up",
+    "ArrowDown": "down", "s": "down",
+    "ArrowLeft": "left", "a": "left",
+    "ArrowRight": "right", "d": "right"
+  };
 
   let state = "ready";
   let maze, openCells, dots, powerDots, player, enemies, enemyHomes;
@@ -182,7 +186,9 @@ GAME = r"""
   let lastTime = 0, musicTimer = null, audioCtx = null, master = null;
   let muted = false, musicStep = 0;
 
-  try { best = Number(localStorage.getItem("neonMazeBest") || 0); } catch (_) {}
+  try {
+    best = Number(localStorage.getItem("neonMazeBest") || 0);
+  } catch (_) {}
   bestEl.textContent = best;
 
   const keyOf = (x, y) => `${x},${y}`;
@@ -204,13 +210,14 @@ GAME = r"""
         stack.pop();
         continue;
       }
+
       const [nx, ny] = options[Math.floor(Math.random() * options.length)];
       grid[(y+ny)/2][(x+nx)/2] = 0;
       grid[ny][nx] = 0;
       stack.push([nx, ny]);
     }
 
-    // Open a few extra passages so the maze has useful loops.
+    // Add a few passages to create loops in the maze.
     for (let y = 1; y < ROWS-1; y++) {
       for (let x = 1; x < COLS-1; x++) {
         if (grid[y][x] !== 1) continue;
@@ -222,20 +229,31 @@ GAME = r"""
 
     maze = grid;
     openCells = [];
-    for (let y = 1; y < ROWS-1; y++)
-      for (let x = 1; x < COLS-1; x++)
+
+    for (let y = 1; y < ROWS-1; y++) {
+      for (let x = 1; x < COLS-1; x++) {
         if (maze[y][x] === 0) openCells.push({x, y});
+      }
+    }
 
     const start = {x:1, y:1};
     enemyHomes = [start];
+
     while (enemyHomes.length < 4) {
-      let choice = null, bestDistance = -1;
+      let choice = null;
+      let bestDistance = -1;
+
       for (const cell of openCells) {
         if (enemyHomes.some(home => same(home, cell))) continue;
         const distance = Math.min(...enemyHomes.map(home =>
-          Math.abs(home.x-cell.x) + Math.abs(home.y-cell.y)));
-        if (distance > bestDistance) { bestDistance = distance; choice = cell; }
+          Math.abs(home.x-cell.x) + Math.abs(home.y-cell.y)
+        ));
+        if (distance > bestDistance) {
+          bestDistance = distance;
+          choice = cell;
+        }
       }
+
       if (!choice) break;
       enemyHomes.push({x:choice.x, y:choice.y});
     }
@@ -249,13 +267,20 @@ GAME = r"""
       .filter(c => !enemyHomes.some(h => same(h,c)) && !same(start,c))
       .sort((a,b) =>
         (Math.abs(b.x-start.x)+Math.abs(b.y-start.y)) -
-        (Math.abs(a.x-start.x)+Math.abs(a.y-start.y)));
+        (Math.abs(a.x-start.x)+Math.abs(a.y-start.y))
+      );
+
     [0, Math.floor(candidates.length/3), Math.floor(candidates.length*2/3)]
-      .forEach(i => { if (candidates[i]) powerDots.add(keyOf(candidates[i].x,candidates[i].y)); });
+      .forEach(i => {
+        if (candidates[i]) powerDots.add(keyOf(candidates[i].x,candidates[i].y));
+      });
 
     player = {x:1, y:1};
     enemies = enemyHomes.slice(1).map((home, i) => ({
-      x: home.x, y: home.y, home: {...home}, color: ["#ff668e","#b58aff","#ffad5c"][i]
+      x: home.x,
+      y: home.y,
+      home: {...home},
+      color: ["#ff668e","#b58aff","#ffad5c"][i]
     }));
     fruit = null;
     fruitTimer = 0;
@@ -270,6 +295,7 @@ GAME = r"""
       if (!audioCtx) {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!AudioContext) return;
+
         audioCtx = new AudioContext();
         master = audioCtx.createGain();
         master.gain.value = muted ? 0 : .55;
@@ -281,13 +307,20 @@ GAME = r"""
 
   function beep(freq, duration=.12, volume=.12, wave="square", slide=0) {
     if (!audioCtx || !master || muted) return;
+
     try {
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
+
       osc.type = wave;
       osc.frequency.setValueAtTime(freq, now);
-      if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq+slide), now+duration);
+      if (slide) {
+        osc.frequency.exponentialRampToValueAtTime(
+          Math.max(30, freq+slide), now+duration
+        );
+      }
+
       gain.gain.setValueAtTime(.0001, now);
       gain.gain.exponentialRampToValueAtTime(volume, now+.012);
       gain.gain.exponentialRampToValueAtTime(.0001, now+duration);
@@ -301,11 +334,17 @@ GAME = r"""
   function startMusic() {
     if (musicTimer) clearInterval(musicTimer);
     musicStep = 0;
-    const melody = [659,784,988,784,880,1047,880,784,659,784,880,1175,1047,880,784,659];
+    const melody = [
+      659,784,988,784,880,1047,880,784,
+      659,784,880,1175,1047,880,784,659
+    ];
+
     musicTimer = setInterval(() => {
       if (state !== "running" || muted) return;
       beep(melody[musicStep % melody.length], .13, .045, "square");
-      if (musicStep % 4 === 0) beep([131,165,196,147][Math.floor(musicStep/4)%4], .22, .055, "triangle");
+      if (musicStep % 4 === 0) {
+        beep([131,165,196,147][Math.floor(musicStep/4)%4], .22, .055, "triangle");
+      }
       musicStep++;
     }, 170);
   }
@@ -313,7 +352,9 @@ GAME = r"""
   soundButton.addEventListener("click", () => {
     muted = !muted;
     if (!muted) startAudio();
-    if (master && audioCtx) master.gain.setTargetAtTime(muted ? 0 : .55, audioCtx.currentTime, .04);
+    if (master && audioCtx) {
+      master.gain.setTargetAtTime(muted ? 0 : .55, audioCtx.currentTime, .04);
+    }
     soundButton.textContent = muted ? "♫ Off" : "♫ On";
   });
 
@@ -326,7 +367,11 @@ GAME = r"""
 
   function startGame(nextLevel=1, reset=true) {
     startAudio();
-    if (reset) { score = 0; lives = 3; }
+    if (reset) {
+      score = 0;
+      lives = 3;
+    }
+
     level = nextLevel;
     buildMaze();
     direction = queuedDirection = "right";
@@ -345,48 +390,60 @@ GAME = r"""
     else startGame(1, true);
   });
 
+  function saveBest() {
+    if (score > best) {
+      best = score;
+      bestEl.textContent = best;
+      try {
+        localStorage.setItem("neonMazeBest", String(best));
+      } catch (_) {}
+    }
+  }
+
   function collectAt(x, y) {
     const key = keyOf(x,y);
+
     if (dots.delete(key)) {
       score += 10;
       beep(740, .08, .08, "square", 160);
     }
+
     if (powerDots.delete(key)) {
       score += 50;
       scaredUntil = performance.now() + 6500;
       beep(420, .38, .12, "triangle", 620);
     }
+
     if (fruit && fruit.x === x && fruit.y === y) {
       score += 100;
       fruit = null;
       beep(880, .28, .13, "triangle", 480);
     }
+
     scoreEl.textContent = score;
 
     if (dots.size === 0) {
       state = "win";
       if (musicTimer) clearInterval(musicTimer);
       saveBest();
-      showOverlay("Maze cleared!", `Score: <strong>${score}</strong><br>Ready for level ${level+1}?`, "Next level");
-    }
-  }
-
-  function saveBest() {
-    if (score > best) {
-      best = score;
-      bestEl.textContent = best;
-      try { localStorage.setItem("neonMazeBest", String(best)); } catch (_) {}
+      showOverlay(
+        "Maze cleared!",
+        `Score: <strong>${score}</strong><br>Ready for level ${level+1}?`,
+        "Next level"
+      );
     }
   }
 
   function movePlayer() {
     let dir = DIRS[queuedDirection];
+
     if (cellOpen(player.x+dir.x, player.y+dir.y)) {
       direction = queuedDirection;
     } else {
       dir = DIRS[direction];
       if (!cellOpen(player.x+dir.x, player.y+dir.y)) return;
     }
+
     const step = DIRS[direction];
     player.x += step.x;
     player.y += step.y;
@@ -396,10 +453,11 @@ GAME = r"""
 
   function jump() {
     if (state !== "running") return;
+
     const d = DIRS[direction];
     const mid = {x:player.x+d.x, y:player.y+d.y};
     const landing = {x:player.x+2*d.x, y:player.y+2*d.y};
-    const enemyBetween = enemies.some(e => same(e, mid));
+
     if (cellOpen(landing.x, landing.y) && cellOpen(mid.x, mid.y)) {
       player = landing;
       shieldUntil = performance.now() + 850;
@@ -427,13 +485,17 @@ GAME = r"""
       event.preventDefault();
       queuedDirection = key;
     }
-    if (event.code === "Space") { event.preventDefault(); jump(); }
+    if (event.code === "Space") {
+      event.preventDefault();
+      jump();
+    }
   });
 
   function distanceMap() {
     const dist = Array.from({length:ROWS}, () => Array(COLS).fill(Infinity));
     const queue = [player];
     dist[player.y][player.x] = 0;
+
     for (let i=0; i<queue.length; i++) {
       const p = queue[i];
       for (const d of Object.values(DIRS)) {
@@ -450,13 +512,20 @@ GAME = r"""
   function moveEnemies() {
     const dist = distanceMap();
     const frightened = performance.now() < scaredUntil;
+
     for (const enemy of enemies) {
       const options = Object.values(DIRS)
         .map(d => ({x:enemy.x+d.x, y:enemy.y+d.y}))
         .filter(p => cellOpen(p.x,p.y));
+
       if (!options.length) continue;
+
       options.sort((a,b) =>
-        (frightened ? dist[b.y][b.x]-dist[a.y][a.x] : dist[a.y][a.x]-dist[b.y][b.x]));
+        frightened
+          ? dist[b.y][b.x]-dist[a.y][a.x]
+          : dist[a.y][a.x]-dist[b.y][b.x]
+      );
+
       enemy.x = options[0].x;
       enemy.y = options[0].y;
     }
@@ -465,8 +534,10 @@ GAME = r"""
 
   function checkCollisions() {
     const now = performance.now();
+
     for (const enemy of enemies) {
       if (!same(player, enemy)) continue;
+
       if (now < scaredUntil) {
         score += 200;
         scoreEl.textContent = score;
@@ -477,14 +548,22 @@ GAME = r"""
         lives--;
         livesEl.textContent = lives;
         beep(180, .35, .15, "sawtooth", -100);
+
         if (lives <= 0) {
           state = "over";
           if (musicTimer) clearInterval(musicTimer);
           saveBest();
-          showOverlay("Game over", `Final score: <strong>${score}</strong><br>Best score: <strong>${best}</strong>`, "Play again");
+          showOverlay(
+            "Game over",
+            `Final score: <strong>${score}</strong><br>Best score: <strong>${best}</strong>`,
+            "Play again"
+          );
         } else {
           player = {x:1, y:1};
-          enemies.forEach(e => { e.x=e.home.x; e.y=e.home.y; });
+          enemies.forEach(e => {
+            e.x = e.home.x;
+            e.y = e.home.y;
+          });
           shieldUntil = now + 1400;
         }
         return;
@@ -498,11 +577,14 @@ GAME = r"""
       if (fruit.time <= 0) fruit = null;
       return;
     }
+
     fruitTimer += dt;
     if (fruitTimer > 12) {
       fruitTimer = 0;
       const options = openCells.filter(c =>
-        !same(c,player) && !enemies.some(e=>same(c,e)));
+        !same(c,player) && !enemies.some(e => same(c,e))
+      );
+
       if (options.length) {
         const c = options[Math.floor(Math.random()*options.length)];
         fruit = {x:c.x, y:c.y, time:6};
@@ -516,12 +598,14 @@ GAME = r"""
       moveTimer = 0;
       movePlayer();
     }
+
     enemyTimer += dt;
     const enemyDelay = Math.max(.22, .46 - level*.025);
     if (enemyTimer > enemyDelay) {
       enemyTimer = 0;
       moveEnemies();
     }
+
     maybeSpawnFruit(dt);
   }
 
@@ -532,6 +616,7 @@ GAME = r"""
     for (let y=0; y<ROWS; y++) {
       for (let x=0; x<COLS; x++) {
         const px=x*TILE, py=y*TILE;
+
         if (maze[y][x] === 1) {
           ctx.fillStyle = "#101b3a";
           ctx.fillRect(px+1,py+1,TILE-2,TILE-2);
@@ -542,6 +627,7 @@ GAME = r"""
           ctx.fillRect(px+4,py+4,TILE-8,3);
         } else {
           const key=keyOf(x,y);
+
           if (powerDots.has(key)) {
             ctx.save();
             ctx.shadowColor="#ffe06b";
@@ -564,9 +650,12 @@ GAME = r"""
     if (fruit) {
       const x=fruit.x*TILE+TILE/2, y=fruit.y*TILE+TILE/2;
       ctx.save();
-      ctx.shadowColor="#ff668e"; ctx.shadowBlur=14;
+      ctx.shadowColor="#ff668e";
+      ctx.shadowBlur=14;
       ctx.fillStyle="#ff5c82";
-      ctx.beginPath(); ctx.arc(x,y,7,0,TAU); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x,y,7,0,TAU);
+      ctx.fill();
       ctx.fillStyle="#85f28b";
       ctx.fillRect(x+1,y-10,3,5);
       ctx.restore();
@@ -577,15 +666,20 @@ GAME = r"""
     const bob = state==="running" ? Math.sin(time*.018)*1.5 : 0;
     const x=player.x*TILE+TILE/2, y=player.y*TILE+TILE/2+bob;
     const invulnerable = performance.now() < shieldUntil;
+
     ctx.save();
     ctx.shadowColor = invulnerable ? "#8cfaff" : "#ffd45c";
     ctx.shadowBlur = 17;
     ctx.fillStyle = invulnerable ? "#a3faff" : "#ffcf55";
-    ctx.beginPath(); ctx.arc(x,y,8.5,0,TAU); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x,y,8.5,0,TAU);
+    ctx.fill();
     ctx.shadowBlur=0;
     ctx.fillStyle="#17213d";
-    ctx.beginPath(); ctx.arc(x+2,y-2,1.5,0,TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(x+5,y-2,1.5,0,TAU); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x+2,y-2,1.5,0,TAU);
+    ctx.arc(x+5,y-2,1.5,0,TAU);
+    ctx.fill();
     ctx.fillStyle="#ff7a66";
     ctx.fillRect(x-6,y+6,5,3);
     ctx.fillRect(x+2,y+6,5,3);
@@ -596,23 +690,32 @@ GAME = r"""
     const x=enemy.x*TILE+TILE/2, y=enemy.y*TILE+TILE/2;
     const scared=performance.now()<scaredUntil;
     const bob=Math.sin(time*.012+enemy.x)*1.1;
+
     ctx.save();
-    ctx.shadowColor=scared?"#62dfff":enemy.color;
+    ctx.shadowColor=scared ? "#62dfff" : enemy.color;
     ctx.shadowBlur=13;
-    ctx.fillStyle=scared?"#58aaff":enemy.color;
-    ctx.beginPath(); ctx.roundRect(x-8,y-7+bob,16,15,6); ctx.fill();
+    ctx.fillStyle=scared ? "#58aaff" : enemy.color;
+    ctx.beginPath();
+    ctx.roundRect(x-8,y-7+bob,16,15,6);
+    ctx.fill();
     ctx.shadowBlur=0;
     ctx.fillStyle="#fff";
-    ctx.beginPath(); ctx.arc(x-3,y-1+bob,2.3,0,TAU); ctx.arc(x+3,y-1+bob,2.3,0,TAU); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x-3,y-1+bob,2.3,0,TAU);
+    ctx.arc(x+3,y-1+bob,2.3,0,TAU);
+    ctx.fill();
     ctx.fillStyle="#13213c";
-    ctx.beginPath(); ctx.arc(x-2,y-1+bob,1,0,TAU); ctx.arc(x+4,y-1+bob,1,0,TAU); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x-2,y-1+bob,1,0,TAU);
+    ctx.arc(x+4,y-1+bob,1,0,TAU);
+    ctx.fill();
     ctx.restore();
   }
 
   function draw(time) {
     if (!maze) return;
     drawMaze();
-    enemies.forEach(enemy=>drawEnemy(enemy,time));
+    enemies.forEach(enemy => drawEnemy(enemy,time));
     drawHero(time);
   }
 
@@ -634,9 +737,4 @@ GAME = r"""
 
 st.title("🕹️ Neon Maze Run")
 st.caption("Collect the glowing dots, dodge the chaser bots, and jump past danger.")
-components.html(GAME, height=610, scrolling=False)
-"""
-
-st.title("🕹️ Neon Maze Run")
-st.caption("An original maze-and-platformer-inspired arcade game.")
 components.html(GAME, height=610, scrolling=False)
